@@ -1,0 +1,17 @@
+# 把 Prisma AIRS 注册为 Higress 的 DNS 服务来源（插件里 serviceName 填 airs.dns）。
+# 注意：higress-system 下的 McpBridge "default" 通常已存在（控制台里加的服务来源都在里面）。
+#   不要直接 kubectl apply 覆盖它，而是：kubectl edit mcpbridge default -n higress-system
+#   把下面 registries 里的这一项追加进去。也可以在 Higress 控制台「服务来源」里加，效果相同（推荐）。
+apiVersion: networking.higress.io/v1
+kind: McpBridge
+metadata:
+  name: default
+  namespace: higress-system
+spec:
+  registries:
+    - name: airs                     # 服务名会变成 airs.dns
+      type: dns
+      domain: service-sg.api.aisecurity.paloaltonetworks.com   # 换成你的 AIRS 区域域名
+      port: 443
+      protocol: https                # AIRS 只提供 HTTPS
+      sni: service-sg.api.aisecurity.paloaltonetworks.com      # 与 domain 一致

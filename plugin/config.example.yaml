@@ -1,0 +1,21 @@
+# airs-guard 插件配置示例（粘贴到阿里云 AI 网关插件配置的 YAML 框中）
+# —— 必填 ——
+serviceName: airs.dns            # 第 3.1 步创建的 DNS 服务的名称，以控制台显示的为准（通常是 <服务名>.dns）
+servicePort: 443
+serviceHost: service-sg.api.aisecurity.paloaltonetworks.com   # 必须与 API Key 所在区域一致
+apiKey: "<在 SCM 中生成的 AIRS API Key>"
+profileName: aliyun-gw-default   # AIRS AI Security Profile 名称（或改用 profileId）
+
+# —— 可选 ——
+appName: aliyun-ai-gateway       # 写入 AIRS 日志的 metadata.app_name
+checkRequest: true               # 扫描用户输入（prompt）
+checkResponse: true              # 扫描模型回答（流式回答会先缓冲再一次性下发）
+promptScope: last_user           # last_user=只扫最后一条 user 消息；all=扫全部 messages（含 tool 返回）
+includePromptInResponseScan: false
+failOpen: true                   # AIRS 不可达/超时时：true 放行，false 拦截
+timeout: 3000                    # 调用 AIRS 的超时（毫秒）
+denyCode: 200                    # 拦截时的 HTTP 状态码；200 可让 OpenAI SDK 正常显示提示语
+denyMessage: "很抱歉，该内容触发了企业 AI 安全策略（Prisma AIRS），已被拦截。"
+showScanId: true                 # 在拦截提示中附带 AIRS scan_id，便于到 SCM 中查事件
+consumerProfiles:                # 按网关消费者使用不同的 AIRS Profile（可选）
+  hr-app: strict-profile

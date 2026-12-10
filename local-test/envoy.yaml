@@ -1,0 +1,87 @@
+admin:
+  address: {socket_address: {address: 0.0.0.0, port_value: 9901}}
+static_resources:
+  listeners:
+  - name: fail-open
+    address: {socket_address: {address: 0.0.0.0, port_value: 10000}}
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: fail-open
+          route_config:
+            virtual_hosts:
+            - name: llm
+              domains: ["*"]
+              routes:
+              - match: {prefix: "/"}
+                route: {cluster: llm, timeout: 60s}
+          http_filters:
+          - name: airs-guard
+            typed_config:
+              "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+              type_url: type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm
+              value:
+                config:
+                  name: airs-guard
+                  vm_config:
+                    runtime: envoy.wasm.runtime.v8
+                    code: {local: {filename: /etc/envoy/main.wasm}}
+                  configuration:
+                    "@type": type.googleapis.com/google.protobuf.StringValue
+                    value: '{"serviceName": "airs.dns", "servicePort": 443, "serviceHost": "service-sg.api.aisecurity.paloaltonetworks.com", "profileName": "aliyun-gw-default", "consumerProfiles": {"hr-app": "strict-profile"}, "timeout": 2000, "apiKey": "test-key", "failOpen": true}'
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  - name: fail-close
+    address: {socket_address: {address: 0.0.0.0, port_value: 10001}}
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: fail-close
+          route_config:
+            virtual_hosts:
+            - name: llm
+              domains: ["*"]
+              routes:
+              - match: {prefix: "/"}
+                route: {cluster: llm, timeout: 60s}
+          http_filters:
+          - name: airs-guard
+            typed_config:
+              "@type": type.googleapis.com/udpa.type.v1.TypedStruct
+              type_url: type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm
+              value:
+                config:
+                  name: airs-guard
+                  vm_config:
+                    runtime: envoy.wasm.runtime.v8
+                    code: {local: {filename: /etc/envoy/main.wasm}}
+                  configuration:
+                    "@type": type.googleapis.com/google.protobuf.StringValue
+                    value: '{"serviceName": "airs.dns", "servicePort": 443, "serviceHost": "service-sg.api.aisecurity.paloaltonetworks.com", "profileName": "aliyun-gw-default", "consumerProfiles": {"hr-app": "strict-profile"}, "timeout": 2000, "apiKey": "wrong-key", "failOpen": false, "denyCode": 503}'
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: "outbound|443||airs.dns"
+    connect_timeout: 2s
+    type: STRICT_DNS
+    load_assignment:
+      cluster_name: "outbound|443||airs.dns"
+      endpoints:
+      - lb_endpoints:
+        - endpoint: {address: {socket_address: {address: mock-airs, port_value: 8080}}}
+
+  - name: "llm"
+    connect_timeout: 2s
+    type: STRICT_DNS
+    load_assignment:
+      cluster_name: "llm"
+      endpoints:
+      - lb_endpoints:
+        - endpoint: {address: {socket_address: {address: mock-llm, port_value: 8080}}}

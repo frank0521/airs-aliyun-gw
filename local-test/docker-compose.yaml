@@ -1,0 +1,21 @@
+# 本地端到端测试：Higress 网关(Envoy) + airs-guard 插件 + 模拟 AIRS + 模拟 LLM
+services:
+  gateway:
+    image: higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/gateway:v2.1.5
+    entrypoint: /usr/local/bin/envoy
+    command: -c /etc/envoy/envoy.yaml --component-log-level wasm:debug
+    depends_on: [mock-airs, mock-llm]
+    ports: ["18000:10000", "18001:10001"]
+    volumes:
+      - ./envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ../plugin/main.wasm:/etc/envoy/main.wasm:ro
+  mock-airs:
+    image: python:3.12-alpine
+    environment: {ROLE: airs, AIRS_API_KEY: test-key}
+    command: python -u /app/mock_server.py
+    volumes: ["./mock_server.py:/app/mock_server.py:ro"]
+  mock-llm:
+    image: python:3.12-alpine
+    environment: {ROLE: llm}
+    command: python -u /app/mock_server.py
+    volumes: ["./mock_server.py:/app/mock_server.py:ro"]

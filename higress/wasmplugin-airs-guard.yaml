@@ -1,0 +1,40 @@
+# airs-guard 插件挂载（自建 Higress，K8s / Helm 部署）。
+# 用法：改好 url / serviceHost / apiKey / profileName / matchRules 后
+#   kubectl apply -f wasmplugin-airs-guard.yaml
+apiVersion: extensions.higress.io/v1alpha1
+kind: WasmPlugin
+metadata:
+  name: airs-guard
+  namespace: higress-system
+spec:
+  url: oci://<你的镜像仓库>/airs-guard:1.0.0      # build-push.sh 推送的镜像
+  imagePullPolicy: IfNotPresent                    # 更新同一 tag 时改成 Always，或换新 tag
+  # imagePullSecret: <仓库凭据 Secret 名>          # 私有仓库时填（Secret 放在 higress-system）
+  phase: UNSPECIFIED_PHASE                         # 默认阶段，与 ai-security-guard 相同
+  priority: 300                                    # 高于 ai-proxy(100)，保证在其之前看到 OpenAI 格式请求体
+  failStrategy: FAIL_OPEN                          # 插件自身加载失败时放行（与插件内 failOpen 是两回事）
+  defaultConfigDisable: true                       # 不全局生效，只对下面 matchRules 生效
+  matchRules:
+    # 按路由生效：控制台创建的 AI 路由，对应的 ingress 名一般是 ai-route-<路由名>.internal，
+    # 以 kubectl get ingress -n higress-system 看到的为准。
+    - ingress:
+        - ai-route-chatbot.internal
+      configDisable: false
+      config:
+        serviceName: airs.dns
+        servicePort: 443
+        serviceHost: service-sg.api.aisecurity.paloaltonetworks.com
+        apiKey: "<AIRS API Key>"
+        profileName: higress-default
+        appName: higress-ai-gateway
+        checkRequest: true
+        checkResponse: true
+        promptScope: last_user
+        failOpen: true
+        timeout: 3000
+        denyCode: 200
+        showScanId: true
+    # 也可以按域名生效：
+    # - domain:
+    #     - llm.example.com
+    #   config: {...同上...}
